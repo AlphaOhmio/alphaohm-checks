@@ -1,0 +1,22 @@
+{
+  "name": "alphaohm-checks",
+  "version": "0.1.0",
+  "description": "Passive security checks for a domain: SPF, DMARC, DKIM, MTA-STS, HTTPS, security headers, CAA and DNSSEC, with a score and grade. No dependencies.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./spf": "./src/spf.js",
+    "./dmarc": "./src/dmarc.js",
+    "./net": "./src/net.js"
+  },
+  "bin": { "alphaohm-check": "bin/alphaohm-check.js" },
+  "files": ["src", "bin"],
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test" },
+  "keywords": ["spf", "dmarc", "dkim", "mta-sts", "email-security", "dns", "security-headers", "domain"],
+  "homepage": "https://alphaohm.io/tools/",
+  "repository": { "type": "git", "url": "git+https://github.com/alphaohmio/alphaohm-checks.git" },
+  "bugs": { "url": "https://github.com/alphaohmio/alphaohm-checks/issues" },
+  "author": "AlphaOhm LLC <hello@alphaohm.io>",
+  "license": "MIT"
+}
