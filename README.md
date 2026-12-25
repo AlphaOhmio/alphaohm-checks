@@ -57,7 +57,9 @@ parseDmarc("v=DMARC1; p=none").issues;
 | `findings` | `{ id, severity, confidence, category, title, why }`, most severe first. Severities: `critical`, `high`, `medium`, `low`, `info` |
 | `top` | The most important finding that isn't `info`, or `null` |
 | `passes` | `{ id, category, title }` for what's set up well |
-| `categories` | Per area (`email`, `https`, `web`, `dns`): the worst severity, how many fixes and optional improvements, and whether anything passed |
+| `categories` | Per area (`email`, `https`, `web`, `dns`): the worst severity, how many fixes and optional improvements, whether anything passed, and `unchecked`: `true` when the area couldn't be judged because the site blocked the checker or was down |
+
+Unchecked areas cost no points, so say so when you show the grade.
 
 It throws `UnknownDomain` when the name doesn't exist in DNS, and `CheckFailed` when lookups fail and the grade wouldn't be trustworthy.
 
@@ -70,13 +72,13 @@ The score starts at 100 and loses points for each finding: critical 40, high 20,
 `quickCheck` and the analyzers take plain functions, so you can swap in your own resolver or test with fakes:
 
 - `dns(name, type)` → `{ status: "ok" | "noanswer" | "nxdomain" | "error", records: string[] }`. Types used: `A`, `AAAA`, `NS`, `MX`, `TXT`, `CAA`, `DS`. TXT strings come already joined; MX records look like `"10 mx.example.com"`.
-- `http(url, { follow })` → `{ status, url, headers, location, text }` (lower-case header names), or `null` when the site can't be reached.
+- `http(url, { follow })` → `{ status, url, headers, location, text }` (lower-case header names), or `null` when the site can't be reached or its certificate is broken. Cloudflare Workers answer with status 525 or 526 for a broken certificate and 520 to 524 for an outage; `quickCheck` understands those too.
 
 `dohResolver({ endpoint, budget, timeoutMs })` and `pageFetcher({ userAgent, budget, timeoutMs })` are the built-in ones. Pass one shared `new Budget(40)` to both when you run inside a Cloudflare Worker, which may make at most 50 subrequests on the free plan. A full quick check needs at most about 30.
 
 ## What it doesn't check
 
-Certificate validity and expiry (a `fetch` in some runtimes accepts a bad certificate, so a working HTTPS request only shows that HTTPS answers), old TLS versions, forgotten subdomains, and software with known vulnerabilities. Those need a real scanner. The full [AlphaOhm report](https://alphaohm.io/) covers them.
+Certificate details such as the expiry date (a broken certificate shows up only as HTTPS not working), old TLS versions, forgotten subdomains, and software with known vulnerabilities. Those need a real scanner. The full [AlphaOhm report](https://alphaohm.io/) covers them.
 
 ## Be a good neighbour
 
