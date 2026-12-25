@@ -280,17 +280,34 @@ async function emailChecks(dns, out) {
   } else out.find("email.mta_sts.missing", "info", "email");
 }
 
+// Inside a Cloudflare Worker, fetch doesn't throw when a site can't be reached: it answers with one of
+// these codes. 525 and 526: the secure connection failed (expired, wrong or untrusted certificate).
+// 530: the name has no address. The rest: the server is down or not answering on that port.
+const BAD_TLS = new Set([525, 526]);
+const DOWN = new Set([520, 521, 522, 523, 524, 527]);
+const opened = (page) => Boolean(page) && !BAD_TLS.has(page.status) && !DOWN.has(page.status) && page.status !== 530;
+
 const hostOf = (url) => new URL(url).host;
 
 async function webChecks(dns, http, out) {
   const d = out.domain;
   const www = `www.${d}`;
-  const [apex, wwwPage] = await Promise.all([http(`https://${d}/`), http(`https://${www}/`)]);
+  const secure = await Promise.all([http(`https://${d}/`), http(`https://${www}/`)]);
+  const [apex, wwwPage] = secure.map((p) => (opened(p) ? p : null));
   let page = apex || wwwPage;
 
   if (!page) {
-    const plain = (await http(`http://${d}/`)) || (await http(`http://${www}/`));
-    if (!plain) {
+    // Redirects aren't followed: one to the broken https address still shows there is a website.
+    let plain = null;
+    for (const host of [d, www]) {
+      const p = await http(`http://${host}/`, { follow: false });
+      if (opened(p)) { plain = p; break; }
+    }
+    const badTls = secure.some((p) => p && BAD_TLS.has(p.status));
+    const down = secure.some((p) => p && DOWN.has(p.status));
+    // The server is down and http only points at https: an outage, which says nothing about HTTPS.
+    if (!badTls && down && !(plain && plain.status < 300)) return { website: true };
+    if (!badTls && !plain) {
       out.ok("web.none", "https", "No public website found on this domain");
       return { website: false };
     }

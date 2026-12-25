@@ -192,3 +192,30 @@ test("a site that blocks the checker over http isn't reported as missing the htt
     ...STRONG_SITES, "http://good.example/": { status: 301, location: "http://www.good.example/" }, "http://www.good.example/": {} }) });
   assert.deepEqual(about(r), ["web.no_https_redirect"]);
 });
+
+test("a broken certificate is reported, whether fetch throws or a Cloudflare Worker answers 525 or 526", async () => {
+  const web = async (sites, zone = STRONG_ZONE) => {
+    const r = await quickCheck("good.example", { dns: fakeDNS(zone), http: fakeHTTP(sites) });
+    return [...r.findings, ...r.passes].map((x) => x.id).filter((id) => /^(tls|web)\./.test(id));
+  };
+  const [apex, www, plain] = ["https://good.example/", "https://www.good.example/", "http://good.example/"];
+  const toHttps = { status: 301, location: apex };
+  for (const status of [525, 526]) {
+    assert.deepEqual(await web({ [apex]: { status }, [www]: { status }, [plain]: toHttps }), ["tls.https_failed"]);
+    assert.deepEqual(await web({ [apex]: { status }, [www]: { status: 530 } }), ["tls.https_failed"]);
+  }
+  assert.deepEqual(await web({ [plain]: toHttps }), ["tls.https_failed"]); // elsewhere, fetch throws: null
+
+  // Only www is broken.
+  const zone = { ...STRONG_ZONE, "www.good.example A": ["192.0.2.1"] };
+  const one = await web({ [apex]: { headers: SECURE_HEADERS }, [www]: { status: 526 }, [plain]: toHttps }, zone);
+  assert.ok(one.includes("tls.one_name_failed") && !one.includes("tls.https_failed"));
+
+  // No https at all, but the http page loads.
+  assert.deepEqual(await web({ [apex]: { status: 521 }, [www]: { status: 530 }, [plain]: { status: 200 } }), ["tls.https_failed"]);
+  // An outage says nothing about https, even if http still redirects.
+  assert.deepEqual(await web({ [apex]: { status: 522 }, [www]: { status: 522 }, [plain]: toHttps }), []);
+  assert.deepEqual(await web({ [apex]: { status: 522 }, [www]: { status: 522 }, [plain]: { status: 522 } }), []);
+  // The names have no address: no website.
+  assert.deepEqual(await web({ [apex]: { status: 530 }, [www]: { status: 530 }, [plain]: { status: 530 } }), ["web.none"]);
+});
