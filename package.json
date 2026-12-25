@@ -1,6 +1,6 @@
 {
   "name": "alphaohm-checks",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Passive security checks for a domain: SPF, DMARC, DKIM, MTA-STS, HTTPS, security headers, CAA and DNSSEC, with a score and grade. No dependencies.",
   "type": "module",
   "exports": {

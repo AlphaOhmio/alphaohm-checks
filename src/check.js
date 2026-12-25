@@ -317,7 +317,9 @@ async function webChecks(dns, http, out) {
       if (url.startsWith("https://")) { reached = "https"; break; }
       continue;
     }
-    reached = "http";
+    // Only a page that really loads counts. "Access denied" (a site blocking this checker) or a server
+    // error says nothing about what visitors get, so then the redirect is left out of the result.
+    if (r.status >= 200 && r.status < 300) reached = "http";
     break;
   }
   if (reached === "http") out.find("web.no_https_redirect", "medium", "https");

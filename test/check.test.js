@@ -181,3 +181,14 @@ test("a whole check needs at most 30 requests (a free Cloudflare Worker may make
   assert.ok(budget.used <= 30, `used ${budget.used}`);
 });
 
+
+test("a site that blocks the checker over http isn't reported as missing the https redirect", async () => {
+  const about = (r) => [...r.findings, ...(r.passes || [])].map((x) => x.id).filter((id) => /https_redirect/.test(id));
+  const check = (plain) => quickCheck("good.example", { dns: fakeDNS(STRONG_ZONE), http: fakeHTTP({ ...STRONG_SITES, "http://good.example/": plain }) });
+  for (const status of [401, 403, 404, 429, 500, 503]) assert.deepEqual(about(await check({ status })), [], String(status));
+  assert.deepEqual(about(await check({ status: 200 })), ["web.no_https_redirect"]);
+  // Redirected, but only to another http page that loads.
+  const r = await quickCheck("good.example", { dns: fakeDNS(STRONG_ZONE), http: fakeHTTP({
+    ...STRONG_SITES, "http://good.example/": { status: 301, location: "http://www.good.example/" }, "http://www.good.example/": {} }) });
+  assert.deepEqual(about(r), ["web.no_https_redirect"]);
+});
