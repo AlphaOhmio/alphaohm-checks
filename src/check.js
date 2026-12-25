@@ -126,6 +126,7 @@ class Out {
     this.domain = domain;
     this.findings = [];
     this.passes = [];
+    this.unchecked = new Set(); // categories that couldn't be judged this time
   }
   find(id, severity, category, params = {}, confidence = "confirmed") {
     const cap = CAPS[id];
@@ -306,7 +307,10 @@ async function webChecks(dns, http, out) {
     const badTls = secure.some((p) => p && BAD_TLS.has(p.status));
     const down = secure.some((p) => p && DOWN.has(p.status));
     // The server is down and http only points at https: an outage, which says nothing about HTTPS.
-    if (!badTls && down && !(plain && plain.status < 300)) return { website: true };
+    if (!badTls && down && !(plain && plain.status < 300)) {
+      out.unchecked.add("https").add("web");
+      return { website: true };
+    }
     if (!badTls && !plain) {
       out.ok("web.none", "https", "No public website found on this domain");
       return { website: false };
@@ -341,6 +345,13 @@ async function webChecks(dns, http, out) {
   }
   if (reached === "http") out.find("web.no_https_redirect", "medium", "https");
   else if (reached === "https") out.ok("web.https_redirect", "https", "Visitors are automatically sent to the secure (https) site");
+
+  // "Access denied", a bot check or an error page isn't the site: its headers belong to the firewall
+  // or the error handler, so they say nothing about what visitors get.
+  if (page.status < 200 || page.status >= 300) {
+    out.unchecked.add("web");
+    return { website: true };
+  }
 
   const platform = PLATFORMS.find(([, test]) => { try { return test(page); } catch { return false; } })?.[0] ?? null;
   const missing = Object.keys(SECURITY_HEADERS).filter((h) => !(h in page.headers));
@@ -387,7 +398,7 @@ export async function quickCheck(domain, { dns, http }) {
     const fixes = own.filter((f) => f.severity !== "info").length;
     const worst = own.reduce((w, f) => (w === null || SEV[f.severity] > SEV[w] ? f.severity : w), null);
     const passed = out.passes.some((p) => p.category === key);
-    return { key, name, worst, fixes, optional: own.length - fixes, passed };
+    return { key, name, worst, fixes, optional: own.length - fixes, passed, unchecked: out.unchecked.has(key) };
   });
   return { domain, score: s, grade: g, label: LABELS[g], top: issues[0] || null, issues: issues.length,
     optional: findings.length - issues.length, findings, passes: out.passes, categories };

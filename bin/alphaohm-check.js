@@ -52,6 +52,7 @@ try {
       console.log(`${domain}: ${r.grade} (${r.score}/100). ${r.label}\n`);
       for (const f of r.findings) console.log(`  ${f.severity === "info" ? "·" : "✗"} [${f.severity}] ${f.title}`);
       for (const p of r.passes) console.log(`  ✓ ${p.title}`);
+      for (const c of r.categories) if (c.unchecked) console.log(`  ? ${c.name}: couldn't check, the site didn't show us its page`);
       console.log("\nNot checked here: certificate validity and expiry, old TLS versions, subdomains, software versions.");
     }
   }

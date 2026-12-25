@@ -219,3 +219,20 @@ test("a broken certificate is reported, whether fetch throws or a Cloudflare Wor
   // The names have no address: no website.
   assert.deepEqual(await web({ [apex]: { status: 530 }, [www]: { status: 530 }, [plain]: { status: 530 } }), ["web.none"]);
 });
+
+test("security headers aren't judged from an 'access denied' or error page", async () => {
+  const run = (page) => quickCheck("good.example", { dns: fakeDNS(STRONG_ZONE), http: fakeHTTP({ ...STRONG_SITES, "https://good.example/": page }) });
+  const web = (r) => r.categories.find((c) => c.key === "web");
+  const about = (r) => [...r.findings, ...r.passes].filter((x) => x.category === "web").map((x) => x.id);
+  for (const status of [401, 403, 429, 500, 503]) {
+    for (const headers of [{}, SECURE_HEADERS]) { // neither blamed nor praised
+      const r = await run({ status, headers });
+      assert.deepEqual(about(r), [], String(status));
+      assert.equal(web(r).unchecked, true);
+      assert.ok(r.passes.some((p) => p.id === "tls.https"));
+    }
+  }
+  const r = await run({ status: 200 });
+  assert.deepEqual(about(r), ["web.missing_headers"]);
+  assert.equal(web(r).unchecked, false);
+});
