@@ -40,7 +40,7 @@ export const CATEGORIES = [
   ["dns", "DNS settings"],
 ];
 export const NOT_CHECKED = [
-  "Whether your HTTPS certificate is valid, when it expires, and old encryption versions",
+  "When your HTTPS certificate expires, and whether old encryption versions are still on",
   "Forgotten subdomains that someone else could take over",
   "Software versions with known vulnerabilities (WordPress, web servers)",
 ];
